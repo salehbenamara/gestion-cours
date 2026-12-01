@@ -12,29 +12,50 @@ export class CoursService {
     private readonly coursRepository: Repository<Cours>,
   ) {}
 
-  create(dto: CreateCoursDto): Promise<Cours> {
-    const cours = this.coursRepository.create(dto);
-    return this.coursRepository.save(cours);
+  async create(dto: CreateCoursDto): Promise<Cours> {
+    const result = await this.coursRepository
+      .createQueryBuilder()
+      .insert()
+      .into(Cours)
+      .values(dto)
+      .returning('*')
+      .execute();
+    return this.findOne(result.identifiers[0].id);
   }
 
   findAll(): Promise<Cours[]> {
-    return this.coursRepository.find();
+    return this.coursRepository
+      .createQueryBuilder('cours')
+      .getMany();
   }
 
   async findOne(id: number): Promise<Cours> {
-    const cours = await this.coursRepository.findOne({ where: { id } });
+    const cours = await this.coursRepository
+      .createQueryBuilder('cours')
+      .where('cours.id = :id', { id })
+      .getOne();
     if (!cours) throw new NotFoundException(`Cours #${id} introuvable`);
     return cours;
   }
 
   async update(id: number, dto: UpdateCoursDto): Promise<Cours> {
-    const cours = await this.findOne(id);
-    Object.assign(cours, dto);
-    return this.coursRepository.save(cours);
+    await this.findOne(id);
+    await this.coursRepository
+      .createQueryBuilder()
+      .update(Cours)
+      .set(dto)
+      .where('id = :id', { id })
+      .execute();
+    return this.findOne(id);
   }
 
   async remove(id: number): Promise<void> {
-    const cours = await this.findOne(id);
-    await this.coursRepository.remove(cours);
+    await this.findOne(id);
+    await this.coursRepository
+      .createQueryBuilder()
+      .delete()
+      .from(Cours)
+      .where('id = :id', { id })
+      .execute();
   }
 }

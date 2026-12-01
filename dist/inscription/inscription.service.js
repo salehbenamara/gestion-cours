@@ -21,37 +21,52 @@ let InscriptionService = class InscriptionService {
     constructor(inscriptionRepository) {
         this.inscriptionRepository = inscriptionRepository;
     }
-    create(dto) {
-        const inscription = this.inscriptionRepository.create(dto);
-        return this.inscriptionRepository.save(inscription);
+    async create(dto) {
+        const result = await this.inscriptionRepository
+            .createQueryBuilder()
+            .insert()
+            .into(inscription_entity_1.Inscription)
+            .values(dto)
+            .returning('*')
+            .execute();
+        return this.findOne(result.identifiers[0].id);
     }
     findAll() {
-        return this.inscriptionRepository.find({
-            relations: { etudiant: true, cours: true },
-        });
+        return this.inscriptionRepository
+            .createQueryBuilder('inscription')
+            .leftJoinAndSelect('inscription.etudiant', 'etudiant')
+            .leftJoinAndSelect('inscription.cours', 'cours')
+            .getMany();
     }
     async findOne(id) {
-        const inscription = await this.inscriptionRepository.findOne({
-            where: { id },
-            relations: { etudiant: true, cours: true },
-        });
+        const inscription = await this.inscriptionRepository
+            .createQueryBuilder('inscription')
+            .leftJoinAndSelect('inscription.etudiant', 'etudiant')
+            .leftJoinAndSelect('inscription.cours', 'cours')
+            .where('inscription.id = :id', { id })
+            .getOne();
         if (!inscription)
             throw new common_1.NotFoundException(`Inscription #${id} introuvable`);
         return inscription;
     }
     async update(id, dto) {
-        const inscription = await this.inscriptionRepository.findOne({ where: { id } });
-        if (!inscription)
-            throw new common_1.NotFoundException(`Inscription #${id} introuvable`);
-        Object.assign(inscription, dto);
-        await this.inscriptionRepository.save(inscription);
+        await this.findOne(id);
+        await this.inscriptionRepository
+            .createQueryBuilder()
+            .update(inscription_entity_1.Inscription)
+            .set(dto)
+            .where('id = :id', { id })
+            .execute();
         return this.findOne(id);
     }
     async remove(id) {
-        const inscription = await this.inscriptionRepository.findOne({ where: { id } });
-        if (!inscription)
-            throw new common_1.NotFoundException(`Inscription #${id} introuvable`);
-        await this.inscriptionRepository.remove(inscription);
+        await this.findOne(id);
+        await this.inscriptionRepository
+            .createQueryBuilder()
+            .delete()
+            .from(inscription_entity_1.Inscription)
+            .where('id = :id', { id })
+            .execute();
     }
 };
 exports.InscriptionService = InscriptionService;

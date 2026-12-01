@@ -12,37 +12,54 @@ export class InscriptionService {
     private readonly inscriptionRepository: Repository<Inscription>,
   ) {}
 
-  create(dto: CreateInscriptionDto): Promise<Inscription> {
-    const inscription = this.inscriptionRepository.create(dto);
-    return this.inscriptionRepository.save(inscription);
+  async create(dto: CreateInscriptionDto): Promise<Inscription> {
+    const result = await this.inscriptionRepository
+      .createQueryBuilder()
+      .insert()
+      .into(Inscription)
+      .values(dto)
+      .returning('*')
+      .execute();
+    return this.findOne(result.identifiers[0].id);
   }
 
   findAll(): Promise<Inscription[]> {
-    return this.inscriptionRepository.find({
-      relations: { etudiant: true, cours: true },
-    });
+    return this.inscriptionRepository
+      .createQueryBuilder('inscription')
+      .leftJoinAndSelect('inscription.etudiant', 'etudiant')
+      .leftJoinAndSelect('inscription.cours', 'cours')
+      .getMany();
   }
 
   async findOne(id: number): Promise<Inscription> {
-    const inscription = await this.inscriptionRepository.findOne({
-      where: { id },
-      relations: { etudiant: true, cours: true },
-    });
+    const inscription = await this.inscriptionRepository
+      .createQueryBuilder('inscription')
+      .leftJoinAndSelect('inscription.etudiant', 'etudiant')
+      .leftJoinAndSelect('inscription.cours', 'cours')
+      .where('inscription.id = :id', { id })
+      .getOne();
     if (!inscription) throw new NotFoundException(`Inscription #${id} introuvable`);
     return inscription;
   }
 
   async update(id: number, dto: UpdateInscriptionDto): Promise<Inscription> {
-    const inscription = await this.inscriptionRepository.findOne({ where: { id } });
-    if (!inscription) throw new NotFoundException(`Inscription #${id} introuvable`);
-    Object.assign(inscription, dto);
-    await this.inscriptionRepository.save(inscription);
+    await this.findOne(id);
+    await this.inscriptionRepository
+      .createQueryBuilder()
+      .update(Inscription)
+      .set(dto)
+      .where('id = :id', { id })
+      .execute();
     return this.findOne(id);
   }
 
   async remove(id: number): Promise<void> {
-    const inscription = await this.inscriptionRepository.findOne({ where: { id } });
-    if (!inscription) throw new NotFoundException(`Inscription #${id} introuvable`);
-    await this.inscriptionRepository.remove(inscription);
+    await this.findOne(id);
+    await this.inscriptionRepository
+      .createQueryBuilder()
+      .delete()
+      .from(Inscription)
+      .where('id = :id', { id })
+      .execute();
   }
 }

@@ -21,27 +21,48 @@ let EtudiantService = class EtudiantService {
     constructor(etudiantRepository) {
         this.etudiantRepository = etudiantRepository;
     }
-    create(dto) {
-        const etudiant = this.etudiantRepository.create(dto);
-        return this.etudiantRepository.save(etudiant);
+    async create(dto) {
+        const result = await this.etudiantRepository
+            .createQueryBuilder()
+            .insert()
+            .into(etudiant_entity_1.Etudiant)
+            .values(dto)
+            .returning('*')
+            .execute();
+        return this.findOne(result.identifiers[0].id);
     }
     findAll() {
-        return this.etudiantRepository.find();
+        return this.etudiantRepository
+            .createQueryBuilder('etudiant')
+            .getMany();
     }
     async findOne(id) {
-        const etudiant = await this.etudiantRepository.findOne({ where: { id } });
+        const etudiant = await this.etudiantRepository
+            .createQueryBuilder('etudiant')
+            .where('etudiant.id = :id', { id })
+            .getOne();
         if (!etudiant)
             throw new common_1.NotFoundException(`Etudiant #${id} introuvable`);
         return etudiant;
     }
     async update(id, dto) {
-        const etudiant = await this.findOne(id);
-        Object.assign(etudiant, dto);
-        return this.etudiantRepository.save(etudiant);
+        await this.findOne(id);
+        await this.etudiantRepository
+            .createQueryBuilder()
+            .update(etudiant_entity_1.Etudiant)
+            .set(dto)
+            .where('id = :id', { id })
+            .execute();
+        return this.findOne(id);
     }
     async remove(id) {
-        const etudiant = await this.findOne(id);
-        await this.etudiantRepository.remove(etudiant);
+        await this.findOne(id);
+        await this.etudiantRepository
+            .createQueryBuilder()
+            .delete()
+            .from(etudiant_entity_1.Etudiant)
+            .where('id = :id', { id })
+            .execute();
     }
 };
 exports.EtudiantService = EtudiantService;
